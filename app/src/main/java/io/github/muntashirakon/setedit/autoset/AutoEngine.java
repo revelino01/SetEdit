@@ -1,0 +1,133 @@
+package io.github.muntashirakon.setedit.autoset;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
+/**
+ * Decides what to write. {@link #evaluate} is idempotent: call it whenever anything may have changed.
+ * <ul>
+ * <li>A key's original value is saved when the first rule claims it and restored when the last one
+ * lets go. While several rules claim it, the most recently activated one wins.</li>
+ * <li>A value changed by someone else while claimed is left alone.</li>
+ * <li>Setting triggers see the original value of claimed keys, so rules never chain or loop.</li>
+ * </ul>
+ */
+public final class AutoEngine {
+    /** Access to the settings tables. A null value means the key does not exist. */
+    public interface Backend {
+        @Nullable
+        String read(@NonNull String table, @NonNull String name);
+
+        boolean write(@NonNull String table, @NonNull String name, @Nullable String value);
+
+        /** Save {@link State} now; called before settings are written so a crash loses nothing. */
+        void persist();
+    }
+
+    /** What we remember about a key we have taken over. */
+    public static final class Hold {
+        public String table;
+        public String name;
+        @Nullable
+        public String original;
+        @Nullable
+        public String written;
+        public boolean overridden;
+    }
+
+    public static final class State {
+        /** Active rule ids, oldest activation first. */
+        public final List<String> active = new ArrayList<>();
+        public final Map<String, Hold> holds = new LinkedHashMap<>();
+    }
+
+    private final State mState;
+    private final Backend mBackend;
+
+    public AutoEngine(@NonNull State state, @NonNull Backend backend) {
+        mState = state;
+        mBackend = backend;
+    }
+
+    public void evaluate(@NonNull List<Rule> rules, @Nullable String foregroundPackage) {
+        // Notice outside changes first, so triggers and restores both see them.
+        for (Hold hold : mState.holds.values()) {
+            if (!hold.overridden && !Objects.equals(mBackend.read(hold.table, hold.name), hold.written)) {
+                hold.overridden = true;
+            }
+        }
+
+        Map<String, Rule> matching = new LinkedHashMap<>();
+        for (Rule rule : rules) {
+            if (rule.enabled && matches(rule, foregroundPackage)) matching.put(rule.id, rule);
+        }
+        mState.active.retainAll(matching.keySet());
+        for (String id : matching.keySet()) {
+            if (!mState.active.contains(id)) mState.active.add(id);
+        }
+
+        Map<String, Rule.Change> wanted = new LinkedHashMap<>();
+        for (String id : mState.active) {
+            for (Rule.Change change : matching.get(id).changes) {
+                wanted.put(key(change.table, change.name), change);
+            }
+        }
+
+        for (Map.Entry<String, Rule.Change> entry : wanted.entrySet()) {
+            apply(entry.getKey(), entry.getValue());
+        }
+        for (String key : new ArrayList<>(mState.holds.keySet())) {
+            if (!wanted.containsKey(key)) release(key);
+        }
+        mBackend.persist();
+    }
+
+    private void apply(String key, Rule.Change change) {
+        Hold hold = mState.holds.get(key);
+        if (hold != null && hold.overridden) return;
+        String current = mBackend.read(change.table, change.name);
+        boolean isNew = hold == null;
+        if (isNew) {
+            hold = new Hold();
+            hold.table = change.table;
+            hold.name = change.name;
+            hold.original = current;
+            mState.holds.put(key, hold);
+        }
+        hold.written = change.value;
+        if (change.value.equals(current)) return;
+        mBackend.persist();
+        if (!mBackend.write(change.table, change.name, change.value)) {
+            if (isNew) mState.holds.remove(key);
+            else hold.written = current;
+        }
+    }
+
+    private void release(String key) {
+        Hold hold = mState.holds.get(key);
+        if (!hold.overridden && !Objects.equals(hold.original, hold.written)
+                && !mBackend.write(hold.table, hold.name, hold.original)) {
+            return; // keep the hold and retry on the next evaluation
+        }
+        mState.holds.remove(key);
+    }
+
+    private boolean matches(Rule rule, @Nullable String foregroundPackage) {
+        if (Rule.TRIGGER_APP.equals(rule.trigger)) {
+            return rule.packageName.equals(foregroundPackage);
+        }
+        Hold hold = mState.holds.get(key(rule.table, rule.name));
+        String value = hold != null && !hold.overridden ? hold.original : mBackend.read(rule.table, rule.name);
+        return rule.value.equals(value);
+    }
+
+    private static String key(String table, String name) {
+        return table + "/" + name;
+    }
+}

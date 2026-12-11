@@ -41,4 +41,25 @@
     <string name="delete_shortcut_title">Delete shortcut</string>
     <string name="delete_shortcut_message">SetEdit cannot delete a shortcut automatically. To delete the shortcut, you must remove it from the launcher where it was originally added.</string>
     <string name="drag_item">Drag item</string>
+    <string name="autoset">Autoset</string>
+    <string name="autoset_service_description">Lets SetEdit notice which app is open so that your Autoset rules can change settings. It does not read screen content.</string>
+    <string name="autoset_rule">Autoset rule</string>
+    <string name="autoset_when">When</string>
+    <string name="autoset_set">Set (old values come back afterwards)</string>
+    <string name="autoset_trigger_app">An app is open</string>
+    <string name="autoset_trigger_setting">A setting has a value</string>
+    <string name="autoset_package">Package name</string>
+    <string name="autoset_choose_app">Choose app</string>
+    <string name="autoset_add_change">Add another</string>
+    <string name="autoset_remove">Remove</string>
+    <string name="autoset_enabled">Rule enabled</string>
+    <string name="autoset_error_package">Choose an app</string>
+    <string name="autoset_error_condition">Enter the setting to watch</string>
+    <string name="autoset_error_changes">Add at least one setting to change</string>
+    <string name="autoset_error_same_key">A rule cannot change the setting it watches</string>
+    <string name="autoset_off_title">Autoset is off</string>
+    <string name="autoset_off_summary">Tap, then turn on SetEdit under Accessibility</string>
+    <string name="autoset_title_app">While %1$s is open</string>
+    <string name="autoset_title_setting">While %1$s/%2$s is %3$s</string>
+    <string name="autoset_disabled">(disabled)</string>
 </resources>

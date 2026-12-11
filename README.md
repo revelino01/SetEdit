@@ -34,6 +34,30 @@ pm install --bypass-low-target-sdk-block SetEdit.apk
 
 (Replace `SetEdit.apk` with the actual file name or location.)
 
+### Autoset (conditional settings)
+
+Choose **Autoset** in the table menu, then **New Item**. A rule sets one or more System, Secure or Global keys while:
+
+- a chosen app is open, or
+- another setting has a chosen value.
+
+When that stops being true, the previous values come back.
+
+Setup:
+
+1. Open SetEdit once and tap **Continue** on Android's permission review screen. The service cannot start before that.
+2. Turn on **Autoset** under Settings → Accessibility. It only watches which app is open; it does not read screen content.
+   If you installed the APK from a file manager on Android 13+, first choose **Allow restricted settings** in SetEdit's app info.
+3. Allow the writes your rules need: **Modify system settings** for System, and the `WRITE_SECURE_SETTINGS` grant above for Secure and Global.
+
+Behaviour:
+
+- If several active rules set the same key, the most recently activated rule wins.
+- A value you change by hand while a rule is active is left alone.
+- Rules do not trigger each other, so they cannot loop.
+- Turning the service off restores the previous values.
+- Android does not let apps delete its own System keys. If such a key did not exist before a rule set it, `font_scale` goes back to `1.0` and other keys are set to an empty (null) value where Android allows it.
+
 ### License
 
 GNU General Public License v3.0

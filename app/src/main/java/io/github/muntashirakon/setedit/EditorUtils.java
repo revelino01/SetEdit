@@ -105,6 +105,8 @@ public class EditorUtils {
                 return TableType.TABLE_BOOT;
             case TableTypeInt.TABLE_SHORTCUTS:
                 return TableType.TABLE_SHORTCUTS;
+            case TableTypeInt.TABLE_AUTOSET:
+                return TableType.TABLE_AUTOSET;
             default:
                 throw new IllegalArgumentException("Invalid table type: " + tableTypeInt);
         }

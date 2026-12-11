@@ -40,6 +40,7 @@ import java.util.TimerTask;
 
 import io.github.muntashirakon.setedit.adapters.AbsRecyclerAdapter;
 import io.github.muntashirakon.setedit.adapters.AdapterProvider;
+import io.github.muntashirakon.setedit.adapters.AutoRulesRecyclerAdapter;
 import io.github.muntashirakon.setedit.adapters.SettingsRecyclerAdapter;
 import io.github.muntashirakon.setedit.boot.ActionItem;
 import io.github.muntashirakon.setedit.boot.BootUtils;
@@ -149,6 +150,9 @@ public class EditorActivity extends AppCompatActivity implements AdapterView.OnI
         // Add efab
         addNewItem = findViewById(R.id.efab);
         addNewItem.setOnClickListener(v -> {
+            if (adapter instanceof AutoRulesRecyclerAdapter) {
+                ((AutoRulesRecyclerAdapter) adapter).createRule();
+            }
             if (adapter instanceof SettingsRecyclerAdapter) {
                 Boolean isGranted = EditorUtils.checkSettingsPermission(this, ((SettingsRecyclerAdapter) adapter).getSettingsType());
                 if (isGranted == null) return;
@@ -169,6 +173,13 @@ public class EditorActivity extends AppCompatActivity implements AdapterView.OnI
                 runOnUiThread(() -> adapter.refresh());
             }
         }, 5000, 5000);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // The accessibility service may have just been switched on or off.
+        if (adapter instanceof AutoRulesRecyclerAdapter) adapter.refresh();
     }
 
     @Override

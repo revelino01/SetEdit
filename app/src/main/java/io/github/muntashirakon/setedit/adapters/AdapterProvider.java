@@ -30,6 +30,8 @@ public class AdapterProvider {
                 return new BootItemsRecyclerAdapter(context);
             case TableTypeInt.TABLE_SHORTCUTS:
                 return new ShortcutsRecyclerAdapter(context);
+            case TableTypeInt.TABLE_AUTOSET:
+                return new AutoRulesRecyclerAdapter(context);
             default:
                 throw new IllegalArgumentException("Invalid position " + position);
         }
