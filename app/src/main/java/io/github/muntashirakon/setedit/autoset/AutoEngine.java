@@ -122,6 +122,7 @@ public final class AutoEngine {
         if (Rule.TRIGGER_APP.equals(rule.trigger)) {
             return rule.packageName.equals(foregroundPackage);
         }
+        if (!Rule.TRIGGER_SETTING.equals(rule.trigger)) return false; // interval rules run on their own
         Hold hold = mState.holds.get(key(rule.table, rule.name));
         String value = hold != null && !hold.overridden ? hold.original : mBackend.read(rule.table, rule.name);
         return rule.value.equals(value);

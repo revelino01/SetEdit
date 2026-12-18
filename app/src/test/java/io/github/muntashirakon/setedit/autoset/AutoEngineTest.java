@@ -153,4 +153,26 @@ public class AutoEngineTest {
         assertEquals("t", rules.get(0).name);
         assertEquals("w", rules.get(0).changes.get(0).value);
     }
+
+    @Test
+    public void intervalRulesAreLeftToTheScheduler() {
+        Rule rule = appRule("1", "", "b", "1");
+        rule.trigger = Rule.TRIGGER_INTERVAL;
+        engine.evaluate(Collections.singletonList(rule), "game");
+        assertTrue(writes.isEmpty());
+        assertTrue(state.active.isEmpty());
+    }
+
+    @Test
+    public void intervalIsStoredAndOldRulesGetTheDefault() throws Exception {
+        Rule rule = appRule("1", "", "b", "1");
+        rule.trigger = Rule.TRIGGER_INTERVAL;
+        rule.intervalMinutes = 3;
+        List<Rule> rules = AutoStore.rulesFromJson(AutoStore.rulesToJson(Collections.singletonList(rule)));
+        assertEquals(Rule.TRIGGER_INTERVAL, rules.get(0).trigger);
+        assertEquals(3, rules.get(0).intervalMinutes);
+        String old = "[{\"id\":\"1\",\"enabled\":true,\"trigger\":\"app\",\"package\":\"p\","
+                + "\"table\":\"system\",\"name\":\"\",\"value\":\"\",\"changes\":[]}]";
+        assertEquals(new Rule().intervalMinutes, AutoStore.rulesFromJson(old).get(0).intervalMinutes);
+    }
 }

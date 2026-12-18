@@ -43,10 +43,17 @@ Choose **Autoset** in the table menu, then **New Item**. A rule sets one or more
 
 When that stops being true, the previous values come back.
 
+A rule can also run **Every few minutes**: it sets its keys at once, then again every N minutes
+(1 or more), like a cron job. These rules never change values back, and they do not need the
+accessibility service, so they keep working if the service is switched off. They are scheduled
+with exact alarms and set up again after a reboot or when SetEdit is opened. While the phone sits
+idle with the screen off, Android may run them less often (Doze), and some vendors' battery
+managers can stop them unless SetEdit is allowed to run in the background.
+
 Setup:
 
 1. Open SetEdit once and tap **Continue** on Android's permission review screen. The service cannot start before that.
-2. Turn on **Autoset** under Settings → Accessibility. It only watches which app is open; it does not read screen content.
+2. For app or setting rules, turn on **Autoset** under Settings → Accessibility. It only watches which app is open; it does not read screen content.
    If you installed the APK from a file manager on Android 13+, first choose **Allow restricted settings** in SetEdit's app info.
 3. Allow the writes your rules need: **Modify system settings** for System, and the `WRITE_SECURE_SETTINGS` grant above for Secure and Global.
 
@@ -55,7 +62,8 @@ Behaviour:
 - If several active rules set the same key, the most recently activated rule wins.
 - A value you change by hand while a rule is active is left alone.
 - Rules do not trigger each other, so they cannot loop.
-- Turning the service off restores the previous values.
+- Turning the service off restores the previous values set by app and setting rules.
+- An interval rule writing a key that an app or setting rule holds counts as a change by hand.
 - Android does not let apps delete its own System keys. If such a key did not exist before a rule set it, `font_scale` goes back to `1.0` and other keys are set to an empty (null) value where Android allows it.
 
 ### License

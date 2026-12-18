@@ -34,8 +34,14 @@ public class AutoRulesRecyclerAdapter extends AbsRecyclerAdapter {
     @Override
     public void refresh() {
         rows.clear();
-        if (!AutoSetService.isEnabled(context)) rows.add(null);
-        rows.addAll(AutoStore.loadRules(context));
+        List<Rule> rules = AutoStore.loadRules(context);
+        // Interval rules run without the accessibility service, so only nag when another kind needs it.
+        boolean needsService = rules.isEmpty();
+        for (Rule rule : rules) {
+            if (!Rule.TRIGGER_INTERVAL.equals(rule.trigger)) needsService = true;
+        }
+        if (needsService && !AutoSetService.isEnabled(context)) rows.add(null);
+        rows.addAll(rules);
         applyFilter();
     }
 
@@ -70,9 +76,14 @@ public class AutoRulesRecyclerAdapter extends AbsRecyclerAdapter {
             return new Pair<>(context.getString(R.string.autoset_off_title),
                     context.getString(R.string.autoset_off_summary));
         }
-        String title = Rule.TRIGGER_APP.equals(rule.trigger)
-                ? context.getString(R.string.autoset_title_app, rule.packageName)
-                : context.getString(R.string.autoset_title_setting, rule.table, rule.name, rule.value);
+        String title;
+        if (Rule.TRIGGER_APP.equals(rule.trigger)) {
+            title = context.getString(R.string.autoset_title_app, rule.packageName);
+        } else if (Rule.TRIGGER_INTERVAL.equals(rule.trigger)) {
+            title = context.getString(R.string.autoset_title_interval, rule.intervalMinutes);
+        } else {
+            title = context.getString(R.string.autoset_title_setting, rule.table, rule.name, rule.value);
+        }
         StringBuilder summary = new StringBuilder();
         for (Rule.Change change : rule.changes) {
             if (summary.length() > 0) summary.append('\n');

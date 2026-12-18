@@ -12,6 +12,8 @@ import androidx.core.view.WindowCompat;
 import com.google.android.material.color.DynamicColors;
 import com.topjohnwu.superuser.Shell;
 
+import io.github.muntashirakon.setedit.autoset.IntervalScheduler;
+
 public class App extends Application {
     static {
         // Set settings before the main shell can be created
@@ -27,6 +29,8 @@ public class App extends Application {
         DynamicColors.applyToActivitiesIfAvailable(this);
         registerActivityLifecycleCallbacks(new ActivityAppearanceCallback());
         Shell.getShell();
+        // Alarms are lost on force-stop, and after a reboot if the boot broadcast was blocked.
+        IntervalScheduler.update(this);
     }
 
     public static class ActivityAppearanceCallback implements Application.ActivityLifecycleCallbacks {

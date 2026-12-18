@@ -75,7 +75,7 @@ public final class AutoStore {
             array.put(new JSONObject().put("id", rule.id).put("enabled", rule.enabled)
                     .put("trigger", rule.trigger).put("package", rule.packageName)
                     .put("table", rule.table).put("name", rule.name).put("value", rule.value)
-                    .put("changes", changes));
+                    .put("interval", rule.intervalMinutes).put("changes", changes));
         }
         return array.toString();
     }
@@ -94,6 +94,7 @@ public final class AutoStore {
             rule.table = object.getString("table");
             rule.name = object.getString("name");
             rule.value = object.getString("value");
+            rule.intervalMinutes = object.optInt("interval", rule.intervalMinutes);
             JSONArray changes = object.getJSONArray("changes");
             for (int j = 0; j < changes.length(); ++j) {
                 JSONObject change = changes.getJSONObject(j);

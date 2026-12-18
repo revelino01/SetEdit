@@ -12,6 +12,7 @@ import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.Spinner;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
@@ -22,6 +23,7 @@ import androidx.fragment.app.FragmentActivity;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
@@ -32,24 +34,32 @@ import io.github.muntashirakon.setedit.R;
 /** Creates or edits one rule. */
 public final class RuleDialog {
     private static final String[] TABLES = {"system", "secure", "global"};
+    /** Trigger spinner positions. */
+    private static final String[] TRIGGERS = {Rule.TRIGGER_APP, Rule.TRIGGER_SETTING, Rule.TRIGGER_INTERVAL};
 
     public static void show(@NonNull FragmentActivity activity, @Nullable Rule existing, @NonNull Runnable onSaved) {
         View view = LayoutInflater.from(activity).inflate(R.layout.dialog_auto_rule, null);
         Spinner trigger = view.findViewById(R.id.trigger);
         View appSection = view.findViewById(R.id.app_section);
         View settingSection = view.findViewById(R.id.setting_section);
+        View intervalSection = view.findViewById(R.id.interval_section);
+        EditText intervalMinutes = view.findViewById(R.id.interval_minutes);
+        TextView setLabel = view.findViewById(R.id.set_label);
         EditText packageName = view.findViewById(R.id.package_name);
         View condition = view.findViewById(R.id.condition);
         ViewGroup changes = view.findViewById(R.id.changes);
         CheckBox enabled = view.findViewById(R.id.enabled);
 
         trigger.setAdapter(adapter(activity, new String[]{activity.getString(R.string.autoset_trigger_app),
-                activity.getString(R.string.autoset_trigger_setting)}));
+                activity.getString(R.string.autoset_trigger_setting),
+                activity.getString(R.string.autoset_trigger_interval)}));
         trigger.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override
             public void onItemSelected(AdapterView<?> parent, View v, int position, long id) {
                 appSection.setVisibility(position == 0 ? View.VISIBLE : View.GONE);
                 settingSection.setVisibility(position == 1 ? View.VISIBLE : View.GONE);
+                intervalSection.setVisibility(position == 2 ? View.VISIBLE : View.GONE);
+                setLabel.setText(position == 2 ? R.string.autoset_set_interval : R.string.autoset_set);
             }
 
             @Override
@@ -64,10 +74,14 @@ public final class RuleDialog {
 
         enabled.setChecked(existing == null || existing.enabled);
         if (existing != null) {
-            trigger.setSelection(Rule.TRIGGER_APP.equals(existing.trigger) ? 0 : 1);
+            trigger.setSelection(Math.max(0, Arrays.asList(TRIGGERS).indexOf(existing.trigger)));
             packageName.setText(existing.packageName);
+            intervalMinutes.setText(String.valueOf(existing.intervalMinutes));
             for (Rule.Change change : existing.changes) addRow(activity, changes, change);
-        } else addRow(activity, changes, null);
+        } else {
+            addRow(activity, changes, null);
+            intervalMinutes.setText(String.valueOf(new Rule().intervalMinutes));
+        }
 
         MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(activity)
                 .setTitle(R.string.autoset_rule)
@@ -87,8 +101,13 @@ public final class RuleDialog {
             Rule rule = new Rule();
             rule.id = existing != null ? existing.id : UUID.randomUUID().toString();
             rule.enabled = enabled.isChecked();
-            rule.trigger = trigger.getSelectedItemPosition() == 0 ? Rule.TRIGGER_APP : Rule.TRIGGER_SETTING;
+            rule.trigger = TRIGGERS[trigger.getSelectedItemPosition()];
             rule.packageName = text(packageName).trim();
+            try {
+                rule.intervalMinutes = Integer.parseInt(text(intervalMinutes).trim());
+            } catch (NumberFormatException e) {
+                rule.intervalMinutes = 0;
+            }
             Rule.Change when = readRow(condition);
             rule.table = when.table;
             rule.name = when.name;
@@ -107,6 +126,8 @@ public final class RuleDialog {
             while (index < rules.size() && !rules.get(index).id.equals(rule.id)) ++index;
             if (index < rules.size()) rules.set(index, rule);
             else rules.add(rule);
+            // A saved interval rule applies now, then every interval after.
+            IntervalScheduler.forget(activity, rule.id);
             save(activity, rules, onSaved);
             dialog.dismiss();
             // Ask for write access now, while there is a screen to ask from.
@@ -125,6 +146,8 @@ public final class RuleDialog {
     private static int validate(Rule rule) {
         if (Rule.TRIGGER_APP.equals(rule.trigger)) {
             if (rule.packageName.isEmpty()) return R.string.autoset_error_package;
+        } else if (Rule.TRIGGER_INTERVAL.equals(rule.trigger)) {
+            if (rule.intervalMinutes < 1) return R.string.autoset_error_interval;
         } else if (rule.name.isEmpty()) {
             return R.string.autoset_error_condition;
         }
@@ -142,6 +165,7 @@ public final class RuleDialog {
     private static void save(FragmentActivity activity, List<Rule> rules, Runnable onSaved) {
         AutoStore.saveRules(activity, rules);
         AutoSetService.refresh();
+        IntervalScheduler.update(activity);
         onSaved.run();
     }
 

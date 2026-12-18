@@ -48,6 +48,11 @@
     <string name="autoset_set">Set (old values come back afterwards)</string>
     <string name="autoset_trigger_app">An app is open</string>
     <string name="autoset_trigger_setting">A setting has a value</string>
+    <string name="autoset_trigger_interval">Every few minutes</string>
+    <string name="autoset_interval_minutes">Minutes between runs</string>
+    <string name="autoset_set_interval">Set (values are not changed back)</string>
+    <string name="autoset_error_interval">Enter a number of minutes, 1 or more</string>
+    <string name="autoset_title_interval">Every %1$d min</string>
     <string name="autoset_package">Package name</string>
     <string name="autoset_choose_app">Choose app</string>
     <string name="autoset_add_change">Add another</string>

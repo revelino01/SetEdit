@@ -5,10 +5,14 @@ import androidx.annotation.NonNull;
 import java.util.ArrayList;
 import java.util.List;
 
-/** "While [trigger] holds, set [changes]". Previous values come back when it stops holding. */
+/**
+ * "While [trigger] holds, set [changes]". Previous values come back when it stops holding.
+ * Interval rules are different: they set [changes] every few minutes and never change them back.
+ */
 public final class Rule {
     public static final String TRIGGER_APP = "app";
     public static final String TRIGGER_SETTING = "setting";
+    public static final String TRIGGER_INTERVAL = "interval";
 
     /** One settings key and the value it should have. */
     public static final class Change {
@@ -41,6 +45,8 @@ public final class Rule {
     public String name = "";
     @NonNull
     public String value = "";
+    /** Interval trigger: minutes between runs. */
+    public int intervalMinutes = 15;
     @NonNull
     public final List<Change> changes = new ArrayList<>();
 }
