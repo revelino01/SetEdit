@@ -32,3 +32,46 @@ jobs:
         with:
           name: SetEdit-release-unsigned
           path: app/build/outputs/apk/release/*.apk
+
+      # Signs the release APK when the repo has these Actions secrets:
+      # SIGNING_KEYSTORE_BASE64, SIGNING_STORE_PASSWORD, SIGNING_KEY_ALIAS,
+      # SIGNING_KEY_PASSWORD. Without them (or on pull requests from forks)
+      # this step is skipped and only the unsigned APK above is uploaded.
+      - name: Sign release APK
+        id: sign
+        env:
+          SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SIGNING_KEYSTORE_BASE64}" ] || [ -z "${SIGNING_STORE_PASSWORD}" ] || [ -z "${SIGNING_KEY_ALIAS}" ]; then
+            echo "Signing secrets not set, skipping release signing."
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # A key password may be left unset when it equals the store password.
+          if [ -z "${SIGNING_KEY_PASSWORD}" ]; then
+            export SIGNING_KEY_PASSWORD="${SIGNING_STORE_PASSWORD}"
+          fi
+          BT="${ANDROID_HOME}/build-tools/$(ls "${ANDROID_HOME}/build-tools" | sort -V | tail -1)"
+          KS="${RUNNER_TEMP}/release.keystore"
+          trap 'rm -f "${KS}"' EXIT
+          printf '%s' "${SIGNING_KEYSTORE_BASE64}" | tr -d '\r\n ' | base64 -d > "${KS}"
+          IN="$(ls app/build/outputs/apk/release/*-unsigned.apk | head -1)"
+          OUT_DIR="app/build/outputs/apk/release-signed"
+          mkdir -p "${OUT_DIR}"
+          "${BT}/zipalign" -p -f 4 "${IN}" "${RUNNER_TEMP}/aligned.apk"
+          "${BT}/apksigner" sign \
+            --ks "${KS}" --ks-pass env:SIGNING_STORE_PASSWORD \
+            --ks-key-alias "${SIGNING_KEY_ALIAS}" --key-pass env:SIGNING_KEY_PASSWORD \
+            --out "${OUT_DIR}/SetEdit-release.apk" "${RUNNER_TEMP}/aligned.apk"
+          "${BT}/apksigner" verify --verbose --print-certs "${OUT_DIR}/SetEdit-release.apk" | grep -E "Verified using|certificate SHA-256"
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+
+      - if: steps.sign.outputs.signed == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: SetEdit-release-signed
+          path: app/build/outputs/apk/release-signed/SetEdit-release.apk
