@@ -92,6 +92,9 @@ public final class AutoEngine {
         Hold hold = mState.holds.get(key);
         if (hold != null && hold.overridden) return;
         String current = mBackend.read(change.table, change.name);
+        // Replace works on the value from before we took the key over, so it gives the same result every time.
+        String value = ValueOps.resolve(change, hold != null ? hold.original : current);
+        if (value == null) return; // replace found nothing to change: leave the key as it is
         boolean isNew = hold == null;
         if (isNew) {
             hold = new Hold();
@@ -100,10 +103,10 @@ public final class AutoEngine {
             hold.original = current;
             mState.holds.put(key, hold);
         }
-        hold.written = change.value;
-        if (change.value.equals(current)) return;
+        hold.written = value;
+        if (value.equals(current)) return;
         mBackend.persist();
-        if (!mBackend.write(change.table, change.name, change.value)) {
+        if (!mBackend.write(change.table, change.name, value)) {
             if (isNew) mState.holds.remove(key);
             else hold.written = current;
         }
@@ -125,7 +128,7 @@ public final class AutoEngine {
         if (!Rule.TRIGGER_SETTING.equals(rule.trigger)) return false; // interval rules run on their own
         Hold hold = mState.holds.get(key(rule.table, rule.name));
         String value = hold != null && !hold.overridden ? hold.original : mBackend.read(rule.table, rule.name);
-        return rule.value.equals(value);
+        return ValueOps.matches(rule.matchMode, rule.compare, rule.value, value);
     }
 
     private static String key(String table, String name) {

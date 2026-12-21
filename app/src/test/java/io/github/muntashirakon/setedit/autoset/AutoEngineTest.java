@@ -175,4 +175,72 @@ public class AutoEngineTest {
                 + "\"table\":\"system\",\"name\":\"\",\"value\":\"\",\"changes\":[]}]";
         assertEquals(new Rule().intervalMinutes, AutoStore.rulesFromJson(old).get(0).intervalMinutes);
     }
+
+    @Test
+    public void regexConditionTriggers() {
+        settings.put("system/mode", "game_high");
+        Rule rule = settingRule("1", "mode", "^game_", "b", "1");
+        rule.matchMode = Rule.MATCH_REGEX;
+        List<Rule> rules = Collections.singletonList(rule);
+        engine.evaluate(rules, null);
+        assertEquals("1", settings.get("system/b"));
+        settings.put("system/mode", "normal");
+        engine.evaluate(rules, null);
+        assertNull(settings.get("system/b"));
+    }
+
+    @Test
+    public void numberConditionTriggers() {
+        settings.put("system/level", "30");
+        Rule rule = settingRule("1", "level", "50", "b", "1");
+        rule.matchMode = Rule.MATCH_NUMBER;
+        rule.compare = "<";
+        List<Rule> rules = Collections.singletonList(rule);
+        engine.evaluate(rules, null);
+        assertEquals("1", settings.get("system/b"));
+        settings.put("system/level", "80");
+        engine.evaluate(rules, null);
+        assertNull(settings.get("system/b"));
+    }
+
+    @Test
+    public void replaceAppliesOnceAndRestores() {
+        settings.put("global/game", "com.garena.game.mho_13098_60");
+        Rule rule = appRule("1", "game", "x", "unused");
+        rule.changes.clear();
+        rule.changes.add(new Rule.Change("global", "game", "_120", Rule.VALUE_REPLACE, "_\\d+$"));
+        List<Rule> rules = Collections.singletonList(rule);
+        engine.evaluate(rules, "game");
+        assertEquals("com.garena.game.mho_13098_120", settings.get("global/game"));
+        engine.evaluate(rules, "game");
+        engine.evaluate(rules, "home");
+        assertEquals("com.garena.game.mho_13098_60", settings.get("global/game"));
+        assertEquals(Arrays.asList("game=com.garena.game.mho_13098_120", "game=com.garena.game.mho_13098_60"), writes);
+    }
+
+    @Test
+    public void replaceUsesTheOriginalValueSoItDoesNotGrow() {
+        settings.put("system/b", "x");
+        Rule rule = appRule("1", "game", "b", "unused");
+        rule.changes.clear();
+        rule.changes.add(new Rule.Change("system", "b", "$0!", Rule.VALUE_REPLACE, "^.*$"));
+        List<Rule> rules = Collections.singletonList(rule);
+        for (int i = 0; i < 3; ++i) engine.evaluate(rules, "game");
+        assertEquals("x!", settings.get("system/b"));
+        assertEquals(Collections.singletonList("b=x!"), writes);
+    }
+
+    @Test
+    public void replaceWithoutMatchWritesNothing() {
+        settings.put("system/b", "other");
+        Rule rule = appRule("1", "game", "b", "unused");
+        rule.changes.clear();
+        rule.changes.add(new Rule.Change("system", "b", "_120", Rule.VALUE_REPLACE, "_\\d+$"));
+        List<Rule> rules = Collections.singletonList(rule);
+        engine.evaluate(rules, "game");
+        engine.evaluate(rules, "home");
+        assertEquals("other", settings.get("system/b"));
+        assertTrue(writes.isEmpty());
+        assertTrue(state.holds.isEmpty());
+    }
 }

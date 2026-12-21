@@ -70,11 +70,12 @@ public final class AutoStore {
             JSONArray changes = new JSONArray();
             for (Rule.Change change : rule.changes) {
                 changes.put(new JSONObject().put("table", change.table).put("name", change.name)
-                        .put("value", change.value));
+                        .put("value", change.value).put("mode", change.mode).put("find", change.find));
             }
             array.put(new JSONObject().put("id", rule.id).put("enabled", rule.enabled)
                     .put("trigger", rule.trigger).put("package", rule.packageName)
                     .put("table", rule.table).put("name", rule.name).put("value", rule.value)
+                    .put("match", rule.matchMode).put("compare", rule.compare)
                     .put("interval", rule.intervalMinutes).put("changes", changes));
         }
         return array.toString();
@@ -94,12 +95,16 @@ public final class AutoStore {
             rule.table = object.getString("table");
             rule.name = object.getString("name");
             rule.value = object.getString("value");
+            // Fields added later are optional, so older rule files load with the old behaviour.
+            rule.matchMode = object.optString("match", rule.matchMode);
+            rule.compare = object.optString("compare", rule.compare);
             rule.intervalMinutes = object.optInt("interval", rule.intervalMinutes);
             JSONArray changes = object.getJSONArray("changes");
             for (int j = 0; j < changes.length(); ++j) {
                 JSONObject change = changes.getJSONObject(j);
                 rule.changes.add(new Rule.Change(change.getString("table"), change.getString("name"),
-                        change.getString("value")));
+                        change.getString("value"), change.optString("mode", Rule.VALUE_FIXED),
+                        change.optString("find", "")));
             }
             rules.add(rule);
         }

@@ -81,13 +81,21 @@ public class AutoRulesRecyclerAdapter extends AbsRecyclerAdapter {
             title = context.getString(R.string.autoset_title_app, rule.packageName);
         } else if (Rule.TRIGGER_INTERVAL.equals(rule.trigger)) {
             title = context.getString(R.string.autoset_title_interval, rule.intervalMinutes);
+        } else if (Rule.MATCH_REGEX.equals(rule.matchMode)) {
+            title = context.getString(R.string.autoset_title_setting_regex, rule.table, rule.name, rule.value);
+        } else if (Rule.MATCH_NUMBER.equals(rule.matchMode)) {
+            title = context.getString(R.string.autoset_title_setting_number, rule.table, rule.name, rule.compare,
+                    rule.value);
         } else {
             title = context.getString(R.string.autoset_title_setting, rule.table, rule.name, rule.value);
         }
         StringBuilder summary = new StringBuilder();
         for (Rule.Change change : rule.changes) {
             if (summary.length() > 0) summary.append('\n');
-            summary.append(change.table).append('/').append(change.name).append(" = ").append(change.value);
+            summary.append(change.table).append('/').append(change.name);
+            if (Rule.VALUE_REPLACE.equals(change.mode)) {
+                summary.append(": ").append(change.find).append(" \u2192 ").append(change.value);
+            } else summary.append(" = ").append(change.value);
         }
         if (!rule.enabled) summary.append('\n').append(context.getString(R.string.autoset_disabled));
         return new Pair<>(title, summary.toString());

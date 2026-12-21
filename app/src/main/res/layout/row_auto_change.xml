@@ -31,6 +31,36 @@
         android:hint="@string/name"
         android:inputType="textNoSuggestions" />
 
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+
+        <!-- Condition: Equals / Regex / Number. Change: Fixed value / Find and replace. -->
+        <Spinner
+            android:id="@+id/row_mode"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_weight="2" />
+
+        <!-- Number comparison, shown for number conditions only. -->
+        <Spinner
+            android:id="@+id/row_compare"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_weight="1"
+            android:visibility="gone" />
+    </LinearLayout>
+
+    <!-- Find pattern, shown for replace changes only. -->
+    <EditText
+        android:id="@+id/row_find"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:hint="@string/autoset_find"
+        android:inputType="textNoSuggestions"
+        android:visibility="gone" />
+
     <EditText
         android:id="@+id/row_value"
         android:layout_width="match_parent"

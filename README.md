@@ -50,6 +50,18 @@ with exact alarms and set up again after a reboot or when SetEdit is opened. Whi
 idle with the screen off, Android may run them less often (Doze), and some vendors' battery
 managers can stop them unless SetEdit is allowed to run in the background.
 
+Matching and values:
+
+- A setting condition compares the watched value by **Equals** (exact text, the default), **Matches regex**
+  (Java regex found anywhere in the value; use `^` and `$` to match all of it) or **Number** (`==`, `!=`,
+  `>`, `>=`, `<`, `<=`; a value that is not a number never matches). A missing key never matches.
+- Each key to set takes a **Fixed value** (the default) or **Find and replace**: a regex run on the key's
+  current value and its replacement (`$1` for a group, `\$` for a dollar sign). For example, find `_\d+$`
+  and replace with `_120` turns `com.garena.game.mho_13098_60` into `com.garena.game.mho_13098_120`.
+  If the pattern does not match, or the key does not exist, the key is left alone. App and setting rules
+  replace from the value the key had before the rule took it over, so the result stays the same while
+  the rule holds; interval rules replace from the value at each run and skip the write when nothing changes.
+
 Setup:
 
 1. Open SetEdit once and tap **Continue** on Android's permission review screen. The service cannot start before that.

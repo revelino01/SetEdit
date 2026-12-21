@@ -14,7 +14,6 @@ import androidx.annotation.NonNull;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 
 /**
  * Runs interval rules with AlarmManager, so they work without the accessibility service. One alarm
@@ -104,9 +103,8 @@ public final class IntervalScheduler {
 
     private static void apply(Context context, Rule rule) {
         for (Rule.Change change : rule.changes) {
-            if (!Objects.equals(change.value, SilentSettings.read(context, change.table, change.name))) {
-                SilentSettings.write(context, change.table, change.name, change.value);
-            }
+            String value = ValueOps.nextWrite(change, SilentSettings.read(context, change.table, change.name));
+            if (value != null) SilentSettings.write(context, change.table, change.name, value);
         }
     }
 

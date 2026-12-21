@@ -67,4 +67,19 @@
     <string name="autoset_title_app">While %1$s is open</string>
     <string name="autoset_title_setting">While %1$s/%2$s is %3$s</string>
     <string name="autoset_disabled">(disabled)</string>
+    <string name="autoset_match_equals">Equals</string>
+    <string name="autoset_match_regex">Matches regex</string>
+    <string name="autoset_match_number">Number</string>
+    <string name="autoset_value_fixed">Fixed value</string>
+    <string name="autoset_value_replace">Find and replace</string>
+    <string name="autoset_regex_hint">Regex (found anywhere; use ^ and $ for the whole value)</string>
+    <string name="autoset_number_hint">Number</string>
+    <string name="autoset_find">Find (regex on the current value)</string>
+    <string name="autoset_replace_hint">Replace with ($1 for a group, \$ for a dollar sign)</string>
+    <string name="autoset_error_regex">Invalid regex: %1$s</string>
+    <string name="autoset_error_number">Enter a number to compare with</string>
+    <string name="autoset_error_find">Enter what to find for %1$s</string>
+    <string name="autoset_error_replacement">The replacement for %1$s refers to a group the pattern does not have, or ends with \ or $</string>
+    <string name="autoset_title_setting_regex">While %1$s/%2$s matches %3$s</string>
+    <string name="autoset_title_setting_number">While %1$s/%2$s %3$s %4$s</string>
 </resources>
