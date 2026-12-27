@@ -17,6 +17,7 @@ import java.util.Map;
 public class AutoEngineTest {
     private final Map<String, String> settings = new HashMap<>();
     private final List<String> writes = new ArrayList<>();
+    private final List<String> commands = new ArrayList<>();
     private boolean failWrites;
     private final AutoEngine.State state = new AutoEngine.State();
     private final AutoEngine engine = new AutoEngine(state, new AutoEngine.Backend() {
@@ -32,6 +33,11 @@ public class AutoEngineTest {
             if (value == null) settings.remove(table + "/" + name);
             else settings.put(table + "/" + name, value);
             return true;
+        }
+
+        @Override
+        public void run(List<String> list) {
+            commands.addAll(list);
         }
 
         @Override
@@ -242,5 +248,71 @@ public class AutoEngineTest {
         assertEquals("other", settings.get("system/b"));
         assertTrue(writes.isEmpty());
         assertTrue(state.holds.isEmpty());
+    }
+
+    private static Rule withCommands(Rule rule, String... commands) {
+        for (String command : commands) rule.changes.add(new Rule.Change(Rule.TABLE_SERVICE, "", command));
+        return rule;
+    }
+
+    @Test
+    public void commandRunsOnceEachTimeTheRuleStarts() {
+        settings.put("system/b", "10");
+        List<Rule> rules = Collections.singletonList(withCommands(appRule("1", "game", "b", "99"), "call x 1", "call y 2"));
+        engine.evaluate(rules, "home");
+        assertTrue(commands.isEmpty());
+        for (int i = 0; i < 3; ++i) engine.evaluate(rules, "game");
+        assertEquals(Arrays.asList("call x 1", "call y 2"), commands);
+        engine.evaluate(rules, "home");
+        assertEquals(2, commands.size());
+        assertEquals("10", settings.get("system/b"));
+        assertEquals(Arrays.asList("b=99", "b=10"), writes);
+        assertTrue(state.holds.isEmpty());
+        engine.evaluate(rules, "game");
+        assertEquals(4, commands.size());
+    }
+
+    @Test
+    public void commandRunsForASettingTrigger() {
+        Rule rule = withCommands(settingRule("1", "t", "on", "b", "1"), "call x 1");
+        List<Rule> rules = Collections.singletonList(rule);
+        engine.evaluate(rules, null);
+        assertTrue(commands.isEmpty());
+        settings.put("system/t", "on");
+        engine.evaluate(rules, null);
+        engine.evaluate(rules, null);
+        assertEquals(Collections.singletonList("call x 1"), commands);
+    }
+
+    @Test
+    public void editedCommandRunsAgainButOtherEditsDoNot() {
+        engine.evaluate(Collections.singletonList(withCommands(appRule("1", "game", "b", "1"), "call x 1")), "game");
+        engine.evaluate(Collections.singletonList(withCommands(appRule("1", "game", "b", "2"), "call x 1")), "game");
+        assertEquals(Collections.singletonList("call x 1"), commands);
+        engine.evaluate(Collections.singletonList(withCommands(appRule("1", "game", "b", "2"), "call x 2")), "game");
+        assertEquals(Arrays.asList("call x 1", "call x 2"), commands);
+    }
+
+    @Test
+    public void commandRunsAgainAfterARestartOfThePhoneOnly() throws Exception {
+        List<Rule> rules = Collections.singletonList(withCommands(appRule("1", "game", "b", "1"), "call x 1"));
+        state.setBoot(7);
+        engine.evaluate(rules, "game");
+        AutoEngine.State copy = AutoStore.stateFromJson(AutoStore.stateToJson(state));
+        assertEquals(Collections.singletonList("call x 1"), copy.commands.get("1"));
+        copy.setBoot(7);
+        assertEquals(1, copy.commands.size());
+        copy.setBoot(8);
+        assertTrue(copy.commands.isEmpty());
+        assertEquals(Collections.singletonList("1"), copy.active);
+    }
+
+    @Test
+    public void oldStateFileLoads() throws Exception {
+        AutoEngine.State old = AutoStore.stateFromJson("{\"active\":[\"1\"],\"holds\":[]}");
+        assertEquals(Collections.singletonList("1"), old.active);
+        assertTrue(old.commands.isEmpty());
+        old.setBoot(3);
+        assertEquals(3, old.boot);
     }
 }

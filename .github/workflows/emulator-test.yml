@@ -43,5 +43,5 @@ jobs:
         if: always()
         with:
           name: autoset-emulator-screenshot
-          path: autoset-launch.png
+          path: autoset-*.png
           if-no-files-found: ignore

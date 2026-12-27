@@ -11,6 +11,7 @@ import android.util.Log;
 
 import androidx.annotation.NonNull;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -51,6 +52,7 @@ public final class IntervalScheduler {
 
     /** Blocking: applies every due rule and schedules the next alarm. */
     static void runNow(@NonNull Context context) {
+        List<String> commands = new ArrayList<>();
         synchronized (sLock) {
             SharedPreferences prefs = prefs(context);
             long now = SystemClock.elapsedRealtime();
@@ -65,7 +67,10 @@ public final class IntervalScheduler {
                     }
                 }
             }
-            long next = runDue(AutoStore.loadRules(context), due, now, rule -> apply(context, rule));
+            long next = runDue(AutoStore.loadRules(context), due, now, rule -> {
+                apply(context, rule);
+                commands.addAll(rule.commands());
+            });
             SharedPreferences.Editor editor = prefs.edit().clear().putLong(KEY_BOOT, boot);
             for (Map.Entry<String, Long> entry : due.entrySet()) {
                 editor.putLong(DUE_PREFIX + entry.getKey(), entry.getValue());
@@ -73,6 +78,8 @@ public final class IntervalScheduler {
             editor.commit();
             schedule(context, next);
         }
+        // Outside the lock: a slow command must not block the screen that saves a rule.
+        for (String command : commands) ServiceCommand.run(command);
     }
 
     /**
@@ -103,6 +110,7 @@ public final class IntervalScheduler {
 
     private static void apply(Context context, Rule rule) {
         for (Rule.Change change : rule.changes) {
+            if (change.isCommand()) continue;
             String value = ValueOps.nextWrite(change, SilentSettings.read(context, change.table, change.name));
             if (value != null) SilentSettings.write(context, change.table, change.name, value);
         }

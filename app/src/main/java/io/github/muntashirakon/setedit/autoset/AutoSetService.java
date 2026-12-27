@@ -66,6 +66,8 @@ public class AutoSetService extends AccessibilityService {
         mThread.start();
         mHandler = new Handler(mThread.getLooper());
         AutoEngine.State state = AutoStore.loadState(this);
+        // Android 7+; before that the count is always 0 and commands are not repeated after a restart.
+        state.setBoot(Settings.Global.getInt(getContentResolver(), "boot_count", 0));
         mEngine = new AutoEngine(state, new AutoEngine.Backend() {
             @Override
             public String read(@NonNull String table, @NonNull String name) {
@@ -75,6 +77,11 @@ public class AutoSetService extends AccessibilityService {
             @Override
             public boolean write(@NonNull String table, @NonNull String name, @Nullable String value) {
                 return SilentSettings.write(AutoSetService.this, table, name, value);
+            }
+
+            @Override
+            public void run(@NonNull List<String> commands) {
+                ServiceCommand.runAsync(commands);
             }
 
             @Override

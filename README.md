@@ -62,6 +62,18 @@ Matching and values:
   replace from the value the key had before the rule took it over, so the result stays the same while
   the rule holds; interval rules replace from the value at each run and skip the write when nothing changes.
 
+Service commands:
+
+- Choose **Service command** in place of a table to run Android's `service` tool instead of setting a key.
+  Type its arguments, for example `call vivo_display_enhance 6 i32 9 i32 1 i32 0 i32 1`. Put text with spaces
+  in quotes.
+- The command runs as SetEdit itself, without root, adb or a shell, so it can only do what Android lets the app
+  do.
+- In an app or setting rule it runs once each time the rule starts to apply (also after a restart, after you
+  edit it, and when the accessibility service is switched back on). In an interval rule it runs every time.
+- A command has no previous value, so nothing is undone when the rule stops applying.
+- The result is written to logcat under the tag `AutoSet`. A command is stopped after 5 seconds.
+
 Setup:
 
 1. Open SetEdit once and tap **Continue** on Android's permission review screen. The service cannot start before that.

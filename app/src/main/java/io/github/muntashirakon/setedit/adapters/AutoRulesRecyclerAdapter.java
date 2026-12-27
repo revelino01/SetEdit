@@ -92,6 +92,10 @@ public class AutoRulesRecyclerAdapter extends AbsRecyclerAdapter {
         StringBuilder summary = new StringBuilder();
         for (Rule.Change change : rule.changes) {
             if (summary.length() > 0) summary.append('\n');
+            if (change.isCommand()) {
+                summary.append("service ").append(change.value);
+                continue;
+            }
             summary.append(change.table).append('/').append(change.name);
             if (Rule.VALUE_REPLACE.equals(change.mode)) {
                 summary.append(": ").append(change.find).append(" \u2192 ").append(change.value);

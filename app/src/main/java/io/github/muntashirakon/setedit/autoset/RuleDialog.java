@@ -34,6 +34,8 @@ import io.github.muntashirakon.setedit.R;
 /** Creates or edits one rule. */
 public final class RuleDialog {
     private static final String[] TABLES = {"system", "secure", "global"};
+    /** Table spinner positions for a change, which can also be a service command. */
+    private static final String[] CHANGE_TABLES = {"system", "secure", "global", Rule.TABLE_SERVICE};
     /** Trigger spinner positions. */
     private static final String[] TRIGGERS = {Rule.TRIGGER_APP, Rule.TRIGGER_SETTING, Rule.TRIGGER_INTERVAL};
     /** Condition match mode spinner positions. */
@@ -114,7 +116,7 @@ public final class RuleDialog {
             readCondition(condition, rule);
             for (int i = 0; i < changes.getChildCount(); ++i) {
                 Rule.Change change = readChange(changes.getChildAt(i));
-                if (!change.name.isEmpty()) rule.changes.add(change);
+                if (!(change.isCommand() ? change.value : change.name).isEmpty()) rule.changes.add(change);
             }
             String error = validate(activity, rule);
             if (error != null) {
@@ -132,6 +134,7 @@ public final class RuleDialog {
             dialog.dismiss();
             // Ask for write access now, while there is a screen to ask from.
             for (Rule.Change change : rule.changes) {
+                if (change.isCommand()) continue; // needs no settings access
                 Boolean granted = EditorUtils.checkSettingsPermission(activity, change.table);
                 if (granted == null) break;
                 if (!granted) {
@@ -160,6 +163,11 @@ public final class RuleDialog {
         }
         if (rule.changes.isEmpty()) return activity.getString(R.string.autoset_error_changes);
         for (Rule.Change change : rule.changes) {
+            if (change.isCommand()) {
+                List<String> args = ServiceCommand.split(change.value);
+                if (args == null || args.isEmpty()) return activity.getString(R.string.autoset_error_command);
+                continue;
+            }
             if (Rule.TRIGGER_SETTING.equals(rule.trigger)
                     && change.table.equals(rule.table) && change.name.equals(rule.name)) {
                 return activity.getString(R.string.autoset_error_same_key);
@@ -191,7 +199,7 @@ public final class RuleDialog {
 
     /** The "setting has a value" condition: key, match mode, comparison and expected value. */
     private static void bindCondition(FragmentActivity activity, View row, @Nullable Rule rule) {
-        bindKey(activity, row, rule == null ? null : rule.table, rule == null ? null : rule.name,
+        bindKey(activity, row, TABLES, TABLES, rule == null ? null : rule.table, rule == null ? null : rule.name,
                 rule == null ? null : rule.value);
         Spinner mode = row.findViewById(R.id.row_mode);
         Spinner compare = row.findViewById(R.id.row_compare);
@@ -219,41 +227,56 @@ public final class RuleDialog {
         if (Rule.MATCH_NUMBER.equals(rule.matchMode)) rule.value = rule.value.trim();
     }
 
-    /** A key to set: fixed value, or find and replace on its current value. */
+    /** A key to set (fixed value, or find and replace on its current value) or a service command to run. */
     private static void bindChange(FragmentActivity activity, View row, @Nullable Rule.Change change) {
-        bindKey(activity, row, change == null ? null : change.table, change == null ? null : change.name,
+        String[] labels = CHANGE_TABLES.clone();
+        labels[labels.length - 1] = activity.getString(R.string.autoset_service_command);
+        bindKey(activity, row, CHANGE_TABLES, labels, change == null ? null : change.table, change == null ? null : change.name,
                 change == null ? null : change.value);
+        Spinner table = row.findViewById(R.id.row_table);
+        View name = row.findViewById(R.id.row_name);
         Spinner mode = row.findViewById(R.id.row_mode);
         EditText find = row.findViewById(R.id.row_find);
         EditText value = row.findViewById(R.id.row_value);
         find.setSaveEnabled(false);
         mode.setAdapter(adapter(activity, new String[]{activity.getString(R.string.autoset_value_fixed),
                 activity.getString(R.string.autoset_value_replace)}));
-        onSelected(mode, position -> {
-            find.setVisibility(position == 1 ? View.VISIBLE : View.GONE);
-            value.setHint(position == 1 ? R.string.autoset_replace_hint : R.string.value);
-        });
+        OnPosition update = position -> {
+            boolean command = Rule.TABLE_SERVICE.equals(CHANGE_TABLES[table.getSelectedItemPosition()]);
+            boolean replace = !command && mode.getSelectedItemPosition() == 1;
+            name.setVisibility(command ? View.GONE : View.VISIBLE);
+            mode.setVisibility(command ? View.GONE : View.VISIBLE);
+            find.setVisibility(replace ? View.VISIBLE : View.GONE);
+            value.setHint(command ? R.string.autoset_command_hint
+                    : replace ? R.string.autoset_replace_hint : R.string.value);
+        };
+        onSelected(table, update);
+        onSelected(mode, update);
         if (change == null) return;
         mode.setSelection(Math.max(0, Arrays.asList(VALUE_MODES).indexOf(change.mode)));
         find.setText(change.find);
     }
 
     private static Rule.Change readChange(View row) {
+        String table = CHANGE_TABLES[row.<Spinner>findViewById(R.id.row_table).getSelectedItemPosition()];
+        if (Rule.TABLE_SERVICE.equals(table)) {
+            return new Rule.Change(table, "", text(row.findViewById(R.id.row_value)).trim());
+        }
         String mode = VALUE_MODES[row.<Spinner>findViewById(R.id.row_mode).getSelectedItemPosition()];
-        return new Rule.Change(TABLES[row.<Spinner>findViewById(R.id.row_table).getSelectedItemPosition()],
-                text(row.findViewById(R.id.row_name)).trim(), text(row.findViewById(R.id.row_value)), mode,
+        return new Rule.Change(table, text(row.findViewById(R.id.row_name)).trim(),
+                text(row.findViewById(R.id.row_value)), mode,
                 Rule.VALUE_REPLACE.equals(mode) ? text(row.findViewById(R.id.row_find)) : "");
     }
 
-    private static void bindKey(FragmentActivity activity, View row, @Nullable String tableName,
-                                @Nullable String name, @Nullable String value) {
+    private static void bindKey(FragmentActivity activity, View row, String[] tables, String[] labels,
+                                @Nullable String tableName, @Nullable String name, @Nullable String value) {
         Spinner table = row.findViewById(R.id.row_table);
-        table.setAdapter(adapter(activity, TABLES));
+        table.setAdapter(adapter(activity, labels));
         // Rows share view ids, so the framework must not restore one row's text into all of them.
         row.<EditText>findViewById(R.id.row_name).setSaveEnabled(false);
         row.<EditText>findViewById(R.id.row_value).setSaveEnabled(false);
-        for (int i = 0; i < TABLES.length; ++i) {
-            if (TABLES[i].equals(tableName)) table.setSelection(i);
+        for (int i = 0; i < tables.length; ++i) {
+            if (tables[i].equals(tableName)) table.setSelection(i);
         }
         if (name != null) row.<EditText>findViewById(R.id.row_name).setText(name);
         if (value != null) row.<EditText>findViewById(R.id.row_value).setText(value);

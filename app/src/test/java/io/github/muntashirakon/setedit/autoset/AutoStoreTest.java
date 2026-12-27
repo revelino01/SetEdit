@@ -40,4 +40,15 @@ public class AutoStoreTest {
         assertEquals("_\\d+$", change.find);
         assertEquals("_120", change.value);
     }
+
+    @Test
+    public void serviceCommandRoundTrips() throws Exception {
+        Rule rule = new Rule();
+        rule.id = "1";
+        rule.changes.add(new Rule.Change("system", "b", "1"));
+        rule.changes.add(new Rule.Change(Rule.TABLE_SERVICE, "", "call x 1 s16 \"a b\""));
+        Rule back = AutoStore.rulesFromJson(AutoStore.rulesToJson(Collections.singletonList(rule))).get(0);
+        assertEquals(2, back.changes.size());
+        assertEquals(Collections.singletonList("call x 1 s16 \"a b\""), back.commands());
+    }
 }

@@ -17,7 +17,9 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 
 /** Rules and engine state as JSON files (values may contain tabs and newlines). */
 public final class AutoStore {
@@ -120,7 +122,12 @@ public final class AutoStore {
                     .put("original", hold.original).put("written", hold.written)
                     .put("overridden", hold.overridden));
         }
-        return new JSONObject().put("active", new JSONArray(state.active)).put("holds", holds).toString();
+        JSONObject commands = new JSONObject();
+        for (Map.Entry<String, List<String>> entry : state.commands.entrySet()) {
+            commands.put(entry.getKey(), new JSONArray(entry.getValue()));
+        }
+        return new JSONObject().put("active", new JSONArray(state.active)).put("holds", holds)
+                .put("commands", commands).put("boot", state.boot).toString();
     }
 
     @NonNull
@@ -139,6 +146,17 @@ public final class AutoStore {
             hold.written = item.has("written") ? item.getString("written") : null;
             hold.overridden = item.getBoolean("overridden");
             state.holds.put(hold.table + "/" + hold.name, hold);
+        }
+        state.boot = object.optInt("boot", state.boot);
+        JSONObject commands = object.optJSONObject("commands"); // missing in older state files
+        if (commands != null) {
+            for (Iterator<String> ids = commands.keys(); ids.hasNext(); ) {
+                String id = ids.next();
+                JSONArray list = commands.getJSONArray(id);
+                List<String> done = new ArrayList<>(list.length());
+                for (int i = 0; i < list.length(); ++i) done.add(list.getString(i));
+                state.commands.put(id, done);
+            }
         }
         return state;
     }

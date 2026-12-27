@@ -8,6 +8,8 @@ import java.util.List;
 /**
  * "While [trigger] holds, set [changes]". Previous values come back when it stops holding.
  * Interval rules are different: they set [changes] every few minutes and never change them back.
+ * A change can also be a service command: it runs once each time the trigger starts to hold (or on every
+ * interval) and has nothing to give back.
  */
 public final class Rule {
     public static final String TRIGGER_APP = "app";
@@ -22,6 +24,12 @@ public final class Rule {
     /** Change: what value is set. */
     public static final String VALUE_FIXED = "fixed";
     public static final String VALUE_REPLACE = "replace";
+
+    /**
+     * In place of a settings table: the change runs /system/bin/service. {@link Change#value} holds the
+     * arguments and the other fields are unused.
+     */
+    public static final String TABLE_SERVICE = "service";
 
     /**
      * One settings key and the value it should have. In replace mode, {@link #find} is a regex run on the
@@ -51,6 +59,11 @@ public final class Rule {
             this.mode = mode;
             this.find = find;
         }
+
+        /** Whether this runs a service command rather than setting a key. */
+        public boolean isCommand() {
+            return TABLE_SERVICE.equals(table);
+        }
     }
 
     @NonNull
@@ -78,4 +91,14 @@ public final class Rule {
     public int intervalMinutes = 15;
     @NonNull
     public final List<Change> changes = new ArrayList<>();
+
+    /** The service commands among {@link #changes}, in order. */
+    @NonNull
+    List<String> commands() {
+        List<String> commands = new ArrayList<>();
+        for (Change change : changes) {
+            if (change.isCommand()) commands.add(change.value);
+        }
+        return commands;
+    }
 }

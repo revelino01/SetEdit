@@ -4,6 +4,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -15,6 +16,8 @@ import java.util.Objects;
  * <li>A key's original value is saved when the first rule claims it and restored when the last one
  * lets go. While several rules claim it, the most recently activated one wins.</li>
  * <li>A value changed by someone else while claimed is left alone.</li>
+ * <li>A rule's service commands run once when it becomes active, and again if they are edited meanwhile or
+ * the phone restarts.</li>
  * <li>Setting triggers see the original value of claimed keys, so rules never chain or loop.</li>
  * </ul>
  */
@@ -25,6 +28,9 @@ public final class AutoEngine {
         String read(@NonNull String table, @NonNull String name);
 
         boolean write(@NonNull String table, @NonNull String name, @Nullable String value);
+
+        /** Run service commands in order, without waiting for them. */
+        void run(@NonNull List<String> commands);
 
         /** Save {@link State} now; called before settings are written so a crash loses nothing. */
         void persist();
@@ -45,6 +51,16 @@ public final class AutoEngine {
         /** Active rule ids, oldest activation first. */
         public final List<String> active = new ArrayList<>();
         public final Map<String, Hold> holds = new LinkedHashMap<>();
+        /** Active rule id to the service commands already run for it. */
+        public final Map<String, List<String>> commands = new HashMap<>();
+        /** The boot {@link #commands} ran in. */
+        public int boot = -1;
+
+        /** Settings survive a restart but the effect of a service command may not, so let them run again. */
+        public void setBoot(int current) {
+            if (boot != current) commands.clear();
+            boot = current;
+        }
     }
 
     private final State mState;
@@ -75,7 +91,7 @@ public final class AutoEngine {
         Map<String, Rule.Change> wanted = new LinkedHashMap<>();
         for (String id : mState.active) {
             for (Rule.Change change : matching.get(id).changes) {
-                wanted.put(key(change.table, change.name), change);
+                if (!change.isCommand()) wanted.put(key(change.table, change.name), change);
             }
         }
 
@@ -85,7 +101,16 @@ public final class AutoEngine {
         for (String key : new ArrayList<>(mState.holds.keySet())) {
             if (!wanted.containsKey(key)) release(key);
         }
-        mBackend.persist();
+
+        List<String> commands = new ArrayList<>();
+        mState.commands.keySet().retainAll(matching.keySet());
+        for (String id : mState.active) {
+            List<String> own = matching.get(id).commands();
+            List<String> done = mState.commands.put(id, own);
+            if (!own.equals(done)) commands.addAll(own);
+        }
+        mBackend.persist(); // before running, so that a crash cannot make a command run again and again
+        if (!commands.isEmpty()) mBackend.run(commands);
     }
 
     private void apply(String key, Rule.Change change) {

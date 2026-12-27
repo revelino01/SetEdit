@@ -60,7 +60,7 @@
     <string name="autoset_enabled">Rule enabled</string>
     <string name="autoset_error_package">Choose an app</string>
     <string name="autoset_error_condition">Enter the setting to watch</string>
-    <string name="autoset_error_changes">Add at least one setting to change</string>
+    <string name="autoset_error_changes">Add at least one setting or service command</string>
     <string name="autoset_error_same_key">A rule cannot change the setting it watches</string>
     <string name="autoset_off_title">Autoset is off</string>
     <string name="autoset_off_summary">Tap, then turn on SetEdit under Accessibility</string>
@@ -80,6 +80,9 @@
     <string name="autoset_error_number">Enter a number to compare with</string>
     <string name="autoset_error_find">Enter what to find for %1$s</string>
     <string name="autoset_error_replacement">The replacement for %1$s refers to a group the pattern does not have, or ends with \ or $</string>
+    <string name="autoset_service_command">Service command</string>
+    <string name="autoset_command_hint">Arguments, e.g. call NAME 1 i32 0 (never undone)</string>
+    <string name="autoset_error_command">Enter a service command, and close any quotes</string>
     <string name="autoset_title_setting_regex">While %1$s/%2$s matches %3$s</string>
     <string name="autoset_title_setting_number">While %1$s/%2$s %3$s %4$s</string>
 </resources>
