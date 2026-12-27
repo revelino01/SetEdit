@@ -197,8 +197,9 @@ tap() {
 }
 # No on-screen keyboard over the dialog; "input text" does not need one.
 for ime in $(adb shell ime list -s | tr -d '\r'); do adb shell ime disable "$ime" >/dev/null; done
-adb shell wm size 1080x2280
-adb shell wm density 400
+# Tall enough to show the whole dialog without scrolling. Android allows at most twice the real 320x640.
+adb shell wm size 640x1280
+adb shell wm density 200
 sleep 3
 adb shell am force-stop $PKG
 adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null
@@ -212,8 +213,10 @@ tap resource-id $PKG:id/package_name
 adb shell input text com.android.settings
 tap resource-id $PKG:id/row_table
 tap text "Service command"
-node text "Name" >/dev/null && { echo "FAIL the key name is still shown"; FAILED=1; } || echo "PASS only the command field is shown"
 tap resource-id $PKG:id/row_value
+# /tmp/ui.xml now holds the screen the command field was found on.
+grep -q -E 'id/row_(name|mode|find)"' /tmp/ui.xml && { echo "FAIL other fields are still shown"; FAILED=1; } || echo "PASS only the command field is shown"
+grep -o 'text="Arguments[^"]*"' /tmp/ui.xml
 adb shell input text "check%sbattery"
 adb shell screencap -p /sdcard/autoset-dialog.png
 tap text Save
